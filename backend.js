@@ -7,7 +7,7 @@ const cors = require("cors");
 
 const app = express();
 
-const port = 3000;
+const port = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json());
@@ -25,13 +25,23 @@ app.listen(port, () =>{
     console.log(`Application is now running on port ${port}`);
 });
 
-app.get("/test", (req, res) => {
-    connection.query("SELECT COUNT(*) AS antal FROM bmo_data", (error, rows) => {
-        if (error) {
-            console.error("MySQL-fejl:", error.code, error.message);
-            return res.status(500).json({ message: "Kunne ikke læse databasen" });
-        }
 
-        res.json({ antal: rows[0].antal });
+//Henter alle aktuelle steder med koordinater til kortet
+app.get("/steder", (req, res) => {
+    const sql = `
+        SELECT d.id, d.\`Navn\`, d.\`By\`, d.\`BMO_Score\`, d.\`KIT_Score\`, d.\`Oste_type\`,
+               d.\`Pris_BMO\`, d.\`Link\`, k.lat, k.lng
+        FROM bmo_data d
+                 LEFT JOIN bmo_koordinater k ON k.sted_id = d.id
+        WHERE d.\`IsNewest\` = 1
+    `;
+
+    connection.query(sql, (err, results) => {
+        if (err) {
+            console.error(err);
+            res.status(500).json({ fejl: "Kunne ikke hente steder" });
+            return;
+        }
+        res.json(results);
     });
 });
