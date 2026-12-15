@@ -94,12 +94,14 @@ app.get("/steder", (req, res) => {
 });
 
 
-// Henter alle ostetyper (uden dubletter) til ost-dropdowns på kortet og "Alle steder"
+// Henter alle ostetyper til ost-dropdowns på kortet og "Alle steder".
+// GROUP BY samler ens ostetyper i én række, så der ikke kommer dubletter
 app.get("/oste", (req, res) => {
     const sql = `
-        SELECT DISTINCT \`Oste_type\`
+        SELECT \`Oste_type\`
         FROM bmo_data
         WHERE \`IsNewest\` = 1
+        GROUP BY \`Oste_type\`
         ORDER BY \`Oste_type\`
     `;
 
@@ -114,12 +116,14 @@ app.get("/oste", (req, res) => {
 });
 
 
-// Henter alle bydele/byer (uden dubletter) til bydel-dropdown'en på "Alle steder"
+// Henter alle bydele/byer til bydel-dropdown'en på "Alle steder".
+// GROUP BY samler ens byer i én række, så der ikke kommer dubletter
 app.get("/byer", (req, res) => {
     const sql = `
-        SELECT DISTINCT \`By\`
+        SELECT \`By\`
         FROM bmo_data
         WHERE \`IsNewest\` = 1
+        GROUP BY \`By\`
         ORDER BY \`By\`
     `;
 
@@ -328,7 +332,8 @@ app.get("/jagt", (req, res) => {
     const kaffe = req.query.kaffe;
     const kraesen = req.query.kraesen;
 
-    // Kolonnenavne kan ikke sendes med ?, så de vælges med if/else
+    // Kolonnenavne vælges med if/else, så kun vores egne kolonner kan bruges.
+    // De sendes til SQL'en med ?? (et kolonnenavn), og værdier med ? (som før)
     let scoreKolonne = "BMO_Score";
     if (kaffe === "kit") {
         scoreKolonne = "KIT_Score";
@@ -353,16 +358,17 @@ app.get("/jagt", (req, res) => {
         SELECT d.id, d.\`Navn\`, d.\`By\`, d.\`Bolle\`, d.\`Smør\`, d.\`Ost\`, d.\`Kaffe\`, d.\`Sødt\`,
                d.\`BMO_Score\`, d.\`KIT_Score\`, d.\`Oste_type\`, d.\`Pris_BMO\`, d.\`Link\`,
                ROUND(
-                   d.\`${scoreKolonne}\` / 6 * 70
-                   + d.\`${vigtigKolonne}\` / 6 * 20
+                   d.?? / 6 * 70
+                   + d.?? / 6 * 20
                    + (d.\`Oste_type\` LIKE ?) * 10
                ) AS match_procent
         FROM bmo_data d
         WHERE d.\`IsNewest\` = 1
     `;
 
-    // Det første ? står i SELECT (osten), derfor kommer den først i arrayet
-    const vaerdier = [ostMoenster];
+    // Værdierne skal stå i samme rækkefølge som ?? og ? i SQL'en.
+    // De tre første står i SELECT: score-kolonnen, den vigtigste kolonne og osten
+    const vaerdier = [scoreKolonne, vigtigKolonne, ostMoenster];
 
     if (omraade === "københavn") {
         sql += " AND d.`By` IN (?)";
@@ -382,11 +388,13 @@ app.get("/jagt", (req, res) => {
     }
 
     if (kraesen) {
-        sql += " AND d.`" + scoreKolonne + "` >= ?";
+        sql += " AND d.?? >= ?";
+        vaerdier.push(scoreKolonne);
         vaerdier.push(kraesen);
     }
 
-    sql += " ORDER BY match_procent DESC, d.`" + scoreKolonne + "` DESC LIMIT 5";
+    sql += " ORDER BY match_procent DESC, d.?? DESC LIMIT 5";
+    vaerdier.push(scoreKolonne);
 
     connection.query(sql, vaerdier, (err, results) => {
         if (err) {
@@ -395,5 +403,37 @@ app.get("/jagt", (req, res) => {
             return;
         }
         res.send(results);
+    });
+});
+
+
+// ===== FORSLAG TIL NYE STEDER =====
+
+// Gemmer et forslag fra formularen på "Giv din karakter".
+// Klienten sender JSON i body, fx:
+//   { "navn": "Bageriet X", "bydel": "Valby", "hvorfor": "Bedste bolle i byen" }
+app.post("/forslag", (req, res) => {
+    const navn = req.body.navn;
+    const bydel = req.body.bydel;
+    const hvorfor = req.body.hvorfor;
+
+    // Navn og bydel skal udfyldes – "hvorfor" må gerne være tom
+    if (!navn || !bydel) {
+        res.status(400).send({ fejl: "Skriv både stedets navn og by eller bydel" });
+        return;
+    }
+
+    const sql = `
+        INSERT INTO forslag (navn, bydel, hvorfor)
+        VALUES (?, ?, ?)
+    `;
+
+    connection.query(sql, [navn, bydel, hvorfor], (err, results) => {
+        if (err) {
+            console.error(err);
+            res.status(500).send({ fejl: "Kunne ikke gemme dit forslag" });
+            return;
+        }
+        res.send({ besked: "Tak for dit forslag! Vi tager forbi og smager.", id: results.insertId });
     });
 });
