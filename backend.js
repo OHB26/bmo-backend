@@ -26,8 +26,7 @@ app.listen(port, () =>{
 });
 
 
-// Henter steder. Alle filtre er valgfrie query-parametre, fx
-//   /steder?ost=Comté&minScore=5&by=Nørrebro&soeg=bager&sorter=pris_bmo
+// Henter steder. Alle filtre er valgfrie query-parametre.
 app.get("/steder", (req, res) => {
     const ost = req.query.ost;
     const minScore = req.query.minScore;
@@ -45,7 +44,7 @@ app.get("/steder", (req, res) => {
     // Værdierne til ?'erne i SQL'en – i samme rækkefølge som ?'erne
     const vaerdier = [];
 
-    // Hvert filter tilføjes kun, hvis klienten har sendt det
+    // Hvert filter tilføjes kun hvis klienten har sendt det
     if (ost) {
         sql += " AND d.`Oste_type` = ?";
         vaerdier.push(ost);
@@ -66,8 +65,8 @@ app.get("/steder", (req, res) => {
         vaerdier.push("%" + soeg + "%");
     }
 
-    // Sortering. Kolonnenavne kan ikke sendes med ?, så vi vælger
-    // ORDER BY med if/else – kun de muligheder, vi selv har skrevet, er tilladt
+    // Sortering: Kolonnenavne kan ikke sendes med ? så vi vælger
+    // ORDER BY med if/else – kun de muligheder vi selv har skrevet er tilladt
     const sorter = req.query.sorter;
 
     if (sorter === "navn") {
@@ -95,7 +94,7 @@ app.get("/steder", (req, res) => {
 
 
 // Henter alle ostetyper til ost-dropdowns på kortet og "Alle steder".
-// GROUP BY samler ens ostetyper i én række, så der ikke kommer dubletter
+// GROUP BY samler ens ostetyper i én række så der ikke kommer dubletter
 app.get("/oste", (req, res) => {
     const sql = `
         SELECT \`Oste_type\`
@@ -117,7 +116,7 @@ app.get("/oste", (req, res) => {
 
 
 // Henter alle bydele/byer til bydel-dropdown'en på "Alle steder".
-// GROUP BY samler ens byer i én række, så der ikke kommer dubletter
+// GROUP BY samler ens byer i én række så der ikke kommer dubletter
 app.get("/byer", (req, res) => {
     const sql = `
         SELECT \`By\`
@@ -136,9 +135,9 @@ app.get("/byer", (req, res) => {
         res.send(results);
     });
 });
-// ===== STATISTIK TIL "DET NØRDEDE HJØRNE" =====
+// Statistik til "Det nørdede hjørne"
 
-// 1) Nøgletal: antal steder, gennemsnit, bedste score og laveste pris
+//Nøgletal: antal steder, gennemsnit, bedste score og laveste pris
 app.get("/statistik/noegletal", (req, res) => {
     const sql = `
         SELECT COUNT(*)                  AS antal,
@@ -155,13 +154,13 @@ app.get("/statistik/noegletal", (req, res) => {
             res.status(500).send({ fejl: "Kunne ikke hente nøgletal" });
             return;
         }
-        // Der kommer kun én række, så vi sender den uden array
+        // Der kommer kun én række så vi sender den uden array
         res.send(results[0]);
     });
 });
 
 
-// 2) Pris mod score: ét punkt pr. sted, der har en kendt pris
+//Pris mod score: ét punkt pr. sted der har en kendt pris
 app.get("/statistik/pris-score", (req, res) => {
     const sql = `
         SELECT \`Navn\`, \`Pris_BMO\`, \`BMO_Score\`
@@ -181,8 +180,8 @@ app.get("/statistik/pris-score", (req, res) => {
 });
 
 
-// 3) Gennemsnitlig BMO-score pr. bydel.
-//    Kun bydele med mindst 3 steder, så ét enkelt sted ikke afgør det
+// Gennemsnitlig BMO-score pr. bydel.
+//    Kun bydele med mindst 3 steder så et enkelt sted ikke afgør det
 app.get("/statistik/bydele", (req, res) => {
     const sql = `
         SELECT \`By\`,
@@ -206,8 +205,8 @@ app.get("/statistik/bydele", (req, res) => {
 });
 
 
-// 4) Gennemsnitlig BMO-score pr. ostetype.
-//    "Ukendt" tages ikke med, og kun oste, der er brugt mindst 3 steder
+// Gennemsnitlig BMO-score pr. ostetype
+//    "Ukendt" tages ikke med, og kun oste der er brugt mindst 3 steder
 app.get("/statistik/oste", (req, res) => {
     const sql = `
         SELECT \`Oste_type\`,
@@ -230,11 +229,9 @@ app.get("/statistik/oste", (req, res) => {
         res.send(results);
     });
 });
-// ===== BRUGERKARAKTERER =====
+// Brugerkarakterer
 
 // Gemmer en brugers karakter for et sted.
-// Klienten sender JSON i body, fx:
-//   { "sted_id": 16, "bolle": 5, "smor": 4, "ost": 6, "kaffe": 3, "sodt": 4 }
 app.post("/karakter", (req, res) => {
     const stedId = req.body.sted_id;
     const bolle = req.body.bolle;
@@ -243,7 +240,6 @@ app.post("/karakter", (req, res) => {
     const kaffe = req.body.kaffe;
     const sodt = req.body.sodt;
 
-    // Tjek at alle karakterer er sendt med og ligger mellem 1 og 6
     const karakterer = [bolle, smor, ost, kaffe, sodt];
 
     if (!stedId) {
@@ -274,10 +270,8 @@ app.post("/karakter", (req, res) => {
 });
 
 
-// Sammenligner BMO's score med brugernes gennemsnit for ét sted, fx
-//   /karakter?sted_id=16
-// Brugernes score regnes med samme formel som BMO-scoren:
-//   (3 × Bolle + 2 × Ost + 1 × Smør) / 6 − (højeste − laveste) / 12
+// Sammenligner BMO's score med brugernes gennemsnit for et sted.
+// Brugernes score regnes med samme formel som BMO-scoren.
 app.get("/karakter", (req, res) => {
     const stedId = req.query.sted_id;
 
@@ -309,21 +303,15 @@ app.get("/karakter", (req, res) => {
         res.send(results[0]);
     });
 });
-// ===== BOLLEJAGTEN =====
+// Bollejagten
 
-// Byer og bydele, der hører til hvert område i quizzen
+// Byer og bydele der hører til hvert område i quizzen
 const KOEBENHAVN = ["Nørrebro", "Østerbro", "Indre by", "Frederiksberg", "Amager", "Vesterbro",
     "Nordvest", "Valby", "Sydhavn", "Christianshavn", "Reffen", "Kastrup", "Kastrup Lufthavn",
     "Charlottenlund", "Lyngby", "Hørsholm"];
 const UDLANDET = ["Rom", "Paris", "Oaxaca", "Nuuk", "Dunkerque", "Berlin", "Bali"];
 
-// Finder de 5 steder, der passer bedst til brugerens svar, fx
-//   /jagt?omraade=københavn&ost=comté&vigtigst=bolle&pris=40&kaffe=kit&kraesen=4
-//
-// Match-procenten regnes sådan (max 100):
-//   score / 6 × 70   – stedets BMO- eller KIT-score
-// + vigtigst / 6 × 20 – karakteren for det, brugeren synes er vigtigst
-// + 10                – hvis osten er den, brugeren valgte
+// Finder de 5 steder, der passer bedst til brugerens svar.
 app.get("/jagt", (req, res) => {
     const omraade = req.query.omraade;
     const ost = req.query.ost;
@@ -332,7 +320,7 @@ app.get("/jagt", (req, res) => {
     const kaffe = req.query.kaffe;
     const kraesen = req.query.kraesen;
 
-    // Kolonnenavne vælges med if/else, så kun vores egne kolonner kan bruges.
+    // Kolonnenavne vælges med if/else så kun vores egne kolonner kan bruges.
     // De sendes til SQL'en med ?? (et kolonnenavn), og værdier med ? (som før)
     let scoreKolonne = "BMO_Score";
     if (kaffe === "kit") {
@@ -376,7 +364,6 @@ app.get("/jagt", (req, res) => {
     } else if (omraade === "aarhus") {
         sql += " AND d.`By` = 'Aarhus'";
     } else if (omraade === "andet") {
-        // Resten af Danmark: hverken København, Aarhus eller udlandet
         sql += " AND d.`By` NOT IN (?) AND d.`By` <> 'Aarhus' AND d.`By` NOT IN (?)";
         vaerdier.push(KOEBENHAVN);
         vaerdier.push(UDLANDET);
@@ -406,12 +393,9 @@ app.get("/jagt", (req, res) => {
     });
 });
 
-
-// ===== FORSLAG TIL NYE STEDER =====
+// Forslag til nye steder
 
 // Gemmer et forslag fra formularen på "Giv din karakter".
-// Klienten sender JSON i body, fx:
-//   { "navn": "Bageriet X", "bydel": "Valby", "hvorfor": "Bedste bolle i byen" }
 app.post("/forslag", (req, res) => {
     const navn = req.body.navn;
     const bydel = req.body.bydel;
